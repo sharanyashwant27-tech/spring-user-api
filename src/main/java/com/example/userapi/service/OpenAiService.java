@@ -34,7 +34,7 @@ public class OpenAiService {
      * Calls OpenAI first (no DB transaction held during the remote call), then persists
      * the exchange in its own short transaction via the repository.
      */
-    public ChatResponse chat(String prompt, String userEmail) {
+    public ChatResponse createChat(String prompt, String userEmail) {
         if (!StringUtils.hasText(properties.getApiKey())) {
             throw new AiServiceException("OpenAI API key is not configured on the server");
         }
@@ -46,7 +46,7 @@ public class OpenAiService {
     }
 
     @Transactional(readOnly = true)
-    public List<ChatResponse> historyForUser(String userEmail) {
+    public List<ChatResponse> listMyChats(String userEmail) {
         return chatMessageRepository.findTop20ByUserEmailOrderByCreatedDateDesc(userEmail).stream()
                 .map(this::toResponse)
                 .toList();

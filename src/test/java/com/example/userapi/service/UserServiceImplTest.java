@@ -4,15 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.userapi.domain.User;
 import com.example.userapi.domain.Role;
-import com.example.userapi.dto.CreateUserRequest;
-import com.example.userapi.dto.UpdateUserRequest;
+import com.example.userapi.domain.User;
+import com.example.userapi.dto.AdminCreateUserRequest;
+import com.example.userapi.dto.AdminUpdateUserRequest;
+import com.example.userapi.dto.ChangePasswordRequest;
 import com.example.userapi.exception.DuplicateEmailException;
+import com.example.userapi.exception.InvalidCredentialsException;
 import com.example.userapi.exception.ResourceNotFoundException;
 import com.example.userapi.repository.UserRepository;
 import java.util.List;
@@ -29,6 +33,9 @@ class UserServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private UserFactory userFactory;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -62,9 +69,10 @@ class UserServiceImplTest {
 
     @Test
     void create_whenEmailExists_throwsConflict() {
-        when(userRepository.existsByEmail("ada@example.com")).thenReturn(true);
+        when(userFactory.createUser(anyString(), anyString(), anyString(), anyString(), eq(Role.USER)))
+                .thenThrow(new DuplicateEmailException("ada@example.com"));
 
-        assertThatThrownBy(() -> userService.create(new CreateUserRequest(
+        assertThatThrownBy(() -> userService.create(new AdminCreateUserRequest(
                 "Ada",
                 "Lovelace",
                 "ada@example.com",
@@ -76,11 +84,11 @@ class UserServiceImplTest {
 
     @Test
     void create_persistsUser() {
-        when(userRepository.existsByEmail("ada@example.com")).thenReturn(false);
-        when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        User user = new User("Ada", "Lovelace", "ada@example.com", "encoded-password");
+        when(userFactory.createUser("Ada", "Lovelace", "ada@example.com", "password123", Role.USER))
+                .thenReturn(user);
 
-        var response = userService.create(new CreateUserRequest(
+        var response = userService.create(new AdminCreateUserRequest(
                 "Ada",
                 "Lovelace",
                 "ada@example.com",
@@ -90,20 +98,32 @@ class UserServiceImplTest {
 
         assertThat(response.firstName()).isEqualTo("Ada");
         assertThat(response.lastName()).isEqualTo("Lovelace");
-        verify(userRepository).save(any(User.class));
+        verify(userFactory).createUser("Ada", "Lovelace", "ada@example.com", "password123", Role.USER);
     }
 
     @Test
     void update_whenMissing_throwsNotFound() {
         when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.update(1L, new UpdateUserRequest(
+        assertThatThrownBy(() -> userService.update(1L, new AdminUpdateUserRequest(
                 "Ada",
                 "Lovelace",
                 "ada@example.com",
-                "password123"
+                Role.USER
         )))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void changePassword_withWrongCurrentPassword_throwsUnauthorized() {
+        User user = new User("Ada", "Lovelace", "ada@example.com", "encoded-password");
+        when(userRepository.findByEmail("ada@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encoded-password")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changePassword(
+                "ada@example.com",
+                new ChangePasswordRequest("wrong", "newpassword123")
+        )).isInstanceOf(InvalidCredentialsException.class);
     }
 
     @Test

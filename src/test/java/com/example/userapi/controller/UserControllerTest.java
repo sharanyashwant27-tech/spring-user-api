@@ -6,20 +6,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.userapi.config.MethodSecurityTestConfig;
 import com.example.userapi.domain.Role;
-import com.example.userapi.dto.CreateUserRequest;
-import com.example.userapi.dto.UpdateUserRequest;
+import com.example.userapi.dto.AdminCreateUserRequest;
+import com.example.userapi.dto.AdminUpdateUserRequest;
 import com.example.userapi.dto.UserResponse;
 import com.example.userapi.exception.DuplicateEmailException;
 import com.example.userapi.exception.GlobalExceptionHandler;
 import com.example.userapi.exception.ResourceNotFoundException;
-import com.example.userapi.security.UserSecurityService;
 import com.example.userapi.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
@@ -38,7 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = UserController.class, excludeAutoConfiguration = SecurityAutoConfiguration.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import({GlobalExceptionHandler.class, UserSecurityService.class, MethodSecurityTestConfig.class})
+@Import({GlobalExceptionHandler.class, MethodSecurityTestConfig.class})
 @WithMockUser(roles = "ADMIN")
 class UserControllerTest {
 
@@ -55,7 +54,7 @@ class UserControllerTest {
     void getAllUsers_returnsOk() throws Exception {
         when(userService.findAll()).thenReturn(List.of(sampleUser()));
 
-        mockMvc.perform(get("/users"))
+        mockMvc.perform(get("/api/v1/users"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].firstName").value("Ada"))
                 .andExpect(jsonPath("$[0].lastName").value("Lovelace"));
@@ -65,14 +64,14 @@ class UserControllerTest {
     void getUserById_whenMissing_returnsNotFound() throws Exception {
         when(userService.findById(99L)).thenThrow(new ResourceNotFoundException("User not found with id: 99"));
 
-        mockMvc.perform(get("/users/99"))
+        mockMvc.perform(get("/api/v1/users/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("User not found with id: 99"));
     }
 
     @Test
     void createUser_withInvalidBody_returnsBadRequest() throws Exception {
-        mockMvc.perform(post("/users")
+        mockMvc.perform(post("/api/v1/users")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{\"firstName\":\"\",\"lastName\":\"\",\"email\":\"not-an-email\",\"password\":\"short\"}"))
                 .andExpect(status().isBadRequest())
@@ -81,25 +80,25 @@ class UserControllerTest {
 
     @Test
     void createUser_whenDuplicateEmail_returnsConflict() throws Exception {
-        when(userService.create(any(CreateUserRequest.class)))
+        when(userService.create(any(AdminCreateUserRequest.class)))
                 .thenThrow(new DuplicateEmailException("ada@example.com"));
 
-        mockMvc.perform(post("/users")
+        mockMvc.perform(post("/api/v1/users")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
-                                new CreateUserRequest("Ada", "Lovelace", "ada@example.com", "password123", Role.USER)
+                                new AdminCreateUserRequest("Ada", "Lovelace", "ada@example.com", "password123", Role.USER)
                         ))))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void createUser_returnsCreated() throws Exception {
-        when(userService.create(any(CreateUserRequest.class))).thenReturn(sampleUser());
+        when(userService.create(any(AdminCreateUserRequest.class))).thenReturn(sampleUser());
 
-        mockMvc.perform(post("/users")
+        mockMvc.perform(post("/api/v1/users")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
-                                new CreateUserRequest("Ada", "Lovelace", "ada@example.com", "password123", Role.USER)
+                                new AdminCreateUserRequest("Ada", "Lovelace", "ada@example.com", "password123", Role.USER)
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("ada@example.com"));
@@ -107,19 +106,19 @@ class UserControllerTest {
 
     @Test
     void updateUser_returnsOk() throws Exception {
-        when(userService.update(eq(1L), any(UpdateUserRequest.class))).thenReturn(sampleUser());
+        when(userService.update(eq(1L), any(AdminUpdateUserRequest.class))).thenReturn(sampleUser());
 
-        mockMvc.perform(put("/users/1")
+        mockMvc.perform(patch("/api/v1/users/1")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
-                                new UpdateUserRequest("Ada", "Lovelace", "ada@example.com", "password123")
+                                new AdminUpdateUserRequest("Ada", "Lovelace", "ada@example.com", Role.USER)
                         ))))
                 .andExpect(status().isOk());
     }
 
     @Test
     void deleteUser_returnsNoContent() throws Exception {
-        mockMvc.perform(delete("/users/1"))
+        mockMvc.perform(delete("/api/v1/users/1"))
                 .andExpect(status().isNoContent());
 
         verify(userService).delete(1L);

@@ -1,8 +1,8 @@
 # User API
 
-Spring Boot REST API for user management with clean layered architecture, H2 in-memory database, validation, and centralized exception handling.
+Spring Boot REST API with versioned endpoints, JWT authentication, role-based access, and a secure OpenAI proxy.
 
-**Location:** `C:\Users\yashs\Projects\spring-user-api`
+**Base URL:** `http://localhost:8080/api/v1`
 
 ## Stack
 
@@ -22,6 +22,7 @@ com.example.userapi
 ├── repository/     # Data access (Spring Data JPA)
 ├── domain/         # JPA entities
 ├── dto/            # Request/response models
+├── security/       # JWT filter, user principal
 └── exception/      # API errors and global handler
 ```
 
@@ -30,16 +31,18 @@ com.example.userapi
 ## Prerequisites
 
 - JDK 21 or newer (`JAVA_HOME` set)
-- No global Maven install required (use `mvnw`)
+- Environment variables:
+  - `JWT_SECRET` — at least 32 characters (required)
+  - `OPENAI_API_KEY` — required for AI chat endpoints
 
 ## Run
 
 ```powershell
+$env:JWT_SECRET = "your-long-random-secret-at-least-32-characters"
+$env:OPENAI_API_KEY = "sk-..."
 cd C:\Users\yashs\Projects\spring-user-api
 .\mvnw.cmd spring-boot:run
 ```
-
-API: http://localhost:8080/api/users
 
 H2 console: http://localhost:8080/h2-console
 
@@ -49,45 +52,77 @@ H2 console: http://localhost:8080/h2-console
 | Username | `sa` |
 | Password | *(empty)* |
 
+## Authentication
+
+Register or login to receive a JWT, then send it on protected requests:
+
+```
+Authorization: Bearer <accessToken>
+```
+
 ## REST Endpoints
+
+### Auth (public)
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/users` | List all users |
-| `GET` | `/api/users/{id}` | Get user by ID |
-| `POST` | `/api/users` | Create user |
-| `PUT` | `/api/users/{id}` | Update user |
-| `DELETE` | `/api/users/{id}` | Delete user |
+| `POST` | `/api/v1/auth/register` | Register a new user (`USER` role) |
+| `POST` | `/api/v1/auth/login` | Login and receive JWT |
 
-### Examples
+### Current user (authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/v1/me` | Get own profile |
+| `PATCH` | `/api/v1/me` | Update own profile (no password required) |
+| `PUT` | `/api/v1/me/password` | Change own password |
+
+### Admin users (`ADMIN` role)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/v1/users` | List all users |
+| `POST` | `/api/v1/users` | Create user with role |
+| `GET` | `/api/v1/users/{id}` | Get user by ID |
+| `PATCH` | `/api/v1/users/{id}` | Update user profile and role |
+| `DELETE` | `/api/v1/users/{id}` | Delete user |
+
+### AI chat (authenticated)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/v1/ai/chats` | Send prompt; backend calls OpenAI and saves response |
+| `GET` | `/api/v1/ai/chats` | List current user's recent chats |
+
+## Examples
 
 ```powershell
-# Create
-Invoke-RestMethod -Method POST -Uri http://localhost:8080/api/users `
+# Register
+$auth = Invoke-RestMethod -Method POST -Uri http://localhost:8080/api/v1/auth/register `
   -ContentType "application/json" `
-  -Body '{"name":"Ada Lovelace","email":"ada@example.com"}'
+  -Body '{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.com","password":"password123"}'
 
-# List
-Invoke-RestMethod http://localhost:8080/api/users
+$token = $auth.accessToken
+$headers = @{ Authorization = "Bearer $token" }
 
-# Get by ID
-Invoke-RestMethod http://localhost:8080/api/users/1
+# Get own profile
+Invoke-RestMethod http://localhost:8080/api/v1/me -Headers $headers
 
-# Update
-Invoke-RestMethod -Method PUT -Uri http://localhost:8080/api/users/1 `
-  -ContentType "application/json" `
-  -Body '{"name":"Ada L.","email":"ada.lovelace@example.com"}'
+# Update own profile
+Invoke-RestMethod -Method PATCH -Uri http://localhost:8080/api/v1/me `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.com"}'
 
-# Delete
-Invoke-RestMethod -Method DELETE -Uri http://localhost:8080/api/users/1
+# Change password
+Invoke-RestMethod -Method PUT -Uri http://localhost:8080/api/v1/me/password `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"currentPassword":"password123","newPassword":"newpassword123"}'
+
+# AI chat (OpenAI key stays on server)
+Invoke-RestMethod -Method POST -Uri http://localhost:8080/api/v1/ai/chats `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"prompt":"Explain REST APIs in one sentence"}'
 ```
-
-## Validation
-
-- `name` — required, max 100 characters
-- `email` — required, valid format, max 150 characters, unique in database
-
-Invalid requests return `400` with field-level errors.
 
 ## Error responses
 
@@ -97,7 +132,7 @@ Invalid requests return `400` with field-level errors.
   "status": 404,
   "error": "Not Found",
   "message": "User not found with id: 99",
-  "path": "/api/users/99",
+  "path": "/api/v1/users/99",
   "fieldErrors": []
 }
 ```
@@ -105,8 +140,11 @@ Invalid requests return `400` with field-level errors.
 | Status | When |
 |--------|------|
 | `400` | Validation failure |
-| `404` | User not found |
+| `401` | Missing/invalid JWT or wrong password |
+| `403` | Insufficient role |
+| `404` | Resource not found |
 | `409` | Duplicate email |
+| `502` | OpenAI call failed |
 | `500` | Unexpected error |
 
 ## Tests
@@ -115,19 +153,4 @@ Invalid requests return `400` with field-level errors.
 .\mvnw.cmd test
 ```
 
-- `UserServiceImplTest` — service unit tests (Mockito)
-- `UserControllerTest` — REST slice tests (MockMvc)
-- `UserApiApplicationTests` — context load smoke test
-
-## Project structure
-
-```
-spring-user-api/
-├── pom.xml
-├── mvnw / mvnw.cmd
-├── README.md
-└── src/
-    ├── main/java/com/example/userapi/
-    ├── main/resources/application.yml
-    └── test/java/com/example/userapi/
-```
+Tests use the `test` profile with a dedicated JWT secret in `src/test/resources/application-test.yml`.

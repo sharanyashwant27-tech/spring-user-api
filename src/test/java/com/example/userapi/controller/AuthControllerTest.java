@@ -46,7 +46,7 @@ class AuthControllerTest {
     void register_returnsCreatedWithToken() throws Exception {
         when(authService.register(any(RegisterRequest.class))).thenReturn(sampleAuthResponse());
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
                                 new RegisterRequest("Ada", "Lovelace", "ada@example.com", "password123")
@@ -59,7 +59,7 @@ class AuthControllerTest {
 
     @Test
     void register_withInvalidBody_returnsBadRequest() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content("{\"firstName\":\"\",\"lastName\":\"\",\"email\":\"bad\",\"password\":\"short\"}"))
                 .andExpect(status().isBadRequest())
@@ -71,7 +71,7 @@ class AuthControllerTest {
         when(authService.register(any(RegisterRequest.class)))
                 .thenThrow(new DuplicateEmailException("ada@example.com"));
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
                                 new RegisterRequest("Ada", "Lovelace", "ada@example.com", "password123")
@@ -83,7 +83,7 @@ class AuthControllerTest {
     void login_returnsToken() throws Exception {
         when(authService.login(any(LoginRequest.class))).thenReturn(sampleAuthResponse());
 
-        mockMvc.perform(post("/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
                                 new LoginRequest("ada@example.com", "password123")
@@ -97,7 +97,7 @@ class AuthControllerTest {
         when(authService.login(any(LoginRequest.class)))
                 .thenThrow(new InvalidCredentialsException("Invalid email or password"));
 
-        mockMvc.perform(post("/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON_VALUE)
                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(
                                 new LoginRequest("ada@example.com", "wrong-password")
