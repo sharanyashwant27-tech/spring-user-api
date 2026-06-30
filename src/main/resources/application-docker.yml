@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:userdb
+  h2:
+    console:
+      settings:
+        web-allow-others: true
