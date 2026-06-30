@@ -1,0 +1,4 @@
+app:
+  jwt:
+    secret: test-secret-key-that-is-long-enough-for-hmac-sha256-signing
+    expiration-ms: 86400000

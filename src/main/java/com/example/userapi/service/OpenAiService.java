@@ -30,7 +30,10 @@ public class OpenAiService {
         this.chatMessageRepository = chatMessageRepository;
     }
 
-    @Transactional
+    /**
+     * Calls OpenAI first (no DB transaction held during the remote call), then persists
+     * the exchange in its own short transaction via the repository.
+     */
     public ChatResponse chat(String prompt, String userEmail) {
         if (!StringUtils.hasText(properties.getApiKey())) {
             throw new AiServiceException("OpenAI API key is not configured on the server");
@@ -39,14 +42,23 @@ public class OpenAiService {
         String reply = callOpenAi(prompt);
 
         ChatMessage saved = chatMessageRepository.save(new ChatMessage(userEmail, prompt, reply));
-        return new ChatResponse(saved.getId(), saved.getPrompt(), saved.getResponse(), saved.getCreatedDate());
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
-    public List<ChatResponse> recentHistory() {
-        return chatMessageRepository.findTop20ByOrderByCreatedDateDesc().stream()
-                .map(m -> new ChatResponse(m.getId(), m.getPrompt(), m.getResponse(), m.getCreatedDate()))
+    public List<ChatResponse> historyForUser(String userEmail) {
+        return chatMessageRepository.findTop20ByUserEmailOrderByCreatedDateDesc(userEmail).stream()
+                .map(this::toResponse)
                 .toList();
+    }
+
+    private ChatResponse toResponse(ChatMessage message) {
+        return new ChatResponse(
+                message.getId(),
+                message.getPrompt(),
+                message.getResponse(),
+                message.getCreatedDate()
+        );
     }
 
     private String callOpenAi(String prompt) {

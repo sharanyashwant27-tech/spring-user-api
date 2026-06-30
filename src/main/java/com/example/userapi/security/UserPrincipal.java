@@ -24,7 +24,7 @@ public class UserPrincipal implements UserDetails {
         this.id = id;
         this.email = email;
         this.password = password;
-        this.authorities = authorities;
+        this.authorities = List.copyOf(authorities);
     }
 
     public static UserPrincipal from(User user) {

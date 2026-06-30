@@ -16,10 +16,16 @@ public final class OpenAiChatPayload {
     }
 
     public record Request(String model, List<Message> messages) {
+        public Request {
+            messages = messages == null ? List.of() : List.copyOf(messages);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Response(List<Choice> choices) {
+        public Response {
+            choices = choices == null ? List.of() : List.copyOf(choices);
+        }
 
         @JsonIgnoreProperties(ignoreUnknown = true)
         public record Choice(Message message) {

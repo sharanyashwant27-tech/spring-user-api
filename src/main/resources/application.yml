@@ -27,7 +27,8 @@ logging:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:change-me-to-a-secure-secret-key-at-least-256-bits-long-for-production}
+    # No default: the app must be started with a strong JWT_SECRET (>= 32 chars / 256 bits).
+    secret: ${JWT_SECRET}
     expiration-ms: 86400000
   openai:
     api-key: ${OPENAI_API_KEY:}

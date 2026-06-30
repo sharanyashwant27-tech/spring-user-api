@@ -28,12 +28,11 @@ public class AiController {
             @Valid @RequestBody ChatRequest request,
             Principal principal
     ) {
-        String userEmail = principal != null ? principal.getName() : null;
-        return ResponseEntity.ok(openAiService.chat(request.prompt(), userEmail));
+        return ResponseEntity.ok(openAiService.chat(request.prompt(), principal.getName()));
     }
 
     @GetMapping("/history")
-    public List<ChatResponse> history() {
-        return openAiService.recentHistory();
+    public List<ChatResponse> history(Principal principal) {
+        return openAiService.historyForUser(principal.getName());
     }
 }

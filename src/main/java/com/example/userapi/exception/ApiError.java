@@ -11,6 +11,10 @@ public record ApiError(
         String path,
         List<FieldError> fieldErrors
 ) {
+    public ApiError {
+        fieldErrors = fieldErrors == null ? List.of() : List.copyOf(fieldErrors);
+    }
+
     public record FieldError(String field, String message) {
     }
 

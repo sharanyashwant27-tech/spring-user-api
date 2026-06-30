@@ -31,3 +31,28 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local environment / secrets ###
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.yaml
+application-dev-local.yml
+application-dev-local.yaml
+application-prod.yml
+application-prod.yaml
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+secret/
+credentials/
+
+### Logs / runtime files ###
+*.log
+logs/
+*.pid
